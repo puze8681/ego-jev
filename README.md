@@ -61,13 +61,15 @@ EGO_JEV_RESULT {"status":"likely_done","url":".../checkout-complete.html","actio
 ## Usage
 
 ```bash
-ego-jev do "<goal>" [key=value ...] [--require "<page state>" ...] [--url U] [--space N] [--page p1] [--max 10] [--allow-irreversible] [--finish] [--name NAME]
+ego-jev do "<goal>" [key=value ...] [--require "<page state>" ...] [--url U] [--space N] [--page p1] [--max 10] [--secret KEY ...] [--allow-irreversible] [--finish] [--name NAME]
 ego-jev check "<yes/no question>" [--space N] [--page p1]
 ego-jev read "<question>" [--space N] [--page p1]
 ego-jev proxy [--idle MINUTES] | ego-jev proxy status | ego-jev proxy stop
 ```
 
 - `do` works toward a goal. `key=value` pairs are the only strings Jev may type or select.
+- `--secret KEY` marks the value of `KEY=...` as a secret (a password, a token): it is typed into the page but never
+  sent to the Jev API. Jev picks its field by the key name and sees `[redacted]` in its place.
 - `check` answers a yes/no question about the current page as a probability.
 - `read` returns the page text relevant to a question (Jev ranks blocks, code keeps the best).
 - `space` in the result is the ego TaskSpace id. Pass it to `--space` to continue in the same tab, or open it from
@@ -172,6 +174,13 @@ Jev is told what covers it (`dialog "..." covers the target; close or dismiss it
 The API key reaches the ego runtime through a one-shot FIFO (mode 600), or stays in the `ego-jev proxy` process. It
 is never written to disk and never put into the runtime's `process.env`, which the ego runtime shares between all
 scripts it runs.
+
+Every Jev request goes to the TypeSafe API and carries the page: URL, title, visible text and the values of the
+fields on it. Before a request leaves, ego-jev replaces the value of every password field with `[redacted]`, and the
+values of `--secret` keys wherever they appear (the page, `task.values`, the value choices). Everything else on the
+page is sent as it is, so run ego-jev in a browser profile without logins when the pages may show personal data:
+create the TaskSpace there first (`createTaskSpace("<name>", { profileId })` in `ego-browser nodejs`) and pass
+`--name <name>`.
 
 ## When to use it
 

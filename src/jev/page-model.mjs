@@ -82,11 +82,38 @@ const NARROW_HINT = "narrow with filter, interactive or diff";
 const secret = e => e.tag === "input:password" && e.value !== undefined && e.value !== "";
 
 // A snapshot must never echo a typed password back to the caller. Redacting here rather than in
-// the collector keeps the page model (and what Jev is shown, which never leaves the process)
-// intact, so element matching in currentElement() still sees the real value.
+// the collector keeps the page model intact, so element matching in currentElement() still sees
+// the real value. What Jev is shown goes to the TypeSafe API; redactForJev() covers that path.
 export function redactPage(page) {
   if (!page?.elements?.some(secret)) return page;
   return { ...page, elements: page.elements.map(e => secret(e) ? { ...e, value: REDACTED } : e) };
+}
+
+// Every Jev request leaves the machine, so it is scrubbed on the way out: password field values, and the caller's
+// secret values wherever they appear. The page collector cuts field values to a prefix (30 or 60 characters), so a
+// field value that is a prefix of a secret counts as the secret. Object keys are not scrubbed: they are value names,
+// element indexes and option labels, never values the caller typed.
+const MIN_PREFIX = 4;
+export function redactForJev(state, secrets = []) {
+  const list = secrets.map(String).filter(Boolean);
+  const isSecretValue = v => typeof v === "string" && v !== "" &&
+    list.some(s => s.startsWith(v) && v.length >= Math.min(MIN_PREFIX, s.length));
+  // a very short secret (a PIN) would match inside unrelated text, so it is only redacted as a whole field value
+  const scrubString = v => list.filter(s => s.length >= MIN_PREFIX).reduce((t, s) => t.split(s).join(REDACTED), v);
+  const walk = x => {
+    // a whole string that is a secret (or its cut prefix) goes, however short: task.values and the value choices
+    // carry the caller's values as plain strings
+    if (typeof x === "string") return !list.length ? x : list.includes(x) || isSecretValue(x) ? REDACTED : scrubString(x);
+    if (Array.isArray(x)) return x.map(walk);
+    if (!x || typeof x !== "object") return x;
+    const out = {};
+    for (const [k, v] of Object.entries(x)) {
+      if (k === "value" && typeof v === "string" && (secret(x) || isSecretValue(v))) out[k] = REDACTED;
+      else out[k] = walk(v);
+    }
+    return out;
+  };
+  return walk(state);
 }
 
 const FILTERABLE = ["label", "text", "placeholder", "name", "href"];

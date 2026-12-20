@@ -11,7 +11,7 @@
 //   jev-browser ended on the first done score alone and once reported done with a filter left unchecked.
 import { jev } from "./jev/jev.mjs";
 import { ENUMERATE, EXTRACT_BLOCKS } from "./jev/page-script.mjs";
-import { FIELDISH, SELECTISH, FILEISH, brief, pageDiff, repeatedElements } from "./jev/page-model.mjs";
+import { FIELDISH, SELECTISH, FILEISH, brief, pageDiff, repeatedElements, redactForJev } from "./jev/page-model.mjs";
 import { normalizeBlocks, batchBlocks, batchQuestions, pickBlocks, readResult, totalChars, requestChars, MIN_PRUNE_CHARS, BUDGET_CHARS, DROP_BELOW, MAX_JEV_CALLS } from "./jev/prune.mjs";
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -91,6 +91,8 @@ export class EgoJev {
     this.events = []; this.lastPage = null;
     this.dialogPolicy = SAFE_DIALOGS;
     this.stats = { calls: 0, jev_ms: 0, tokens: 0 };
+    // Values that must not reach the Jev API (passwords, tokens). They are still typed into the page.
+    this.secrets = [];
   }
 
   // The page is settled when the DOM has not changed for `quiet` ms. The observer is installed on first use.
@@ -148,8 +150,9 @@ export class EgoJev {
     return s;
   }
 
+  // The one place requests leave for the Jev API: scrub them here so no code path can send a secret.
   async call(state, questions) {
-    const r = await jev(state, questions);
+    const r = await jev(redactForJev(state, this.secrets), redactForJev(questions, this.secrets));
     this.stats.calls++; this.stats.jev_ms += r.ms; this.stats.tokens += r.tokens;
     return r;
   }
@@ -463,7 +466,9 @@ export class EgoJev {
       // With mergeRequire, the scores come with the action in one request: the round guesses that the focus is the
       // same as last round's, and asks again with the new focus only if the scores show that guess was already reached.
       let focus = goal, focusP = 1, extra = {}, req, a;
-      const hist = history.slice(-12), diff = round ? pageDiff(prevPage, page) : undefined;
+      const hist = history.slice(-12);
+      // the diff renders field values into strings, so redact the pages before diffing (call() only sees the strings)
+      const diff = round ? pageDiff(redactForJev(prevPage, this.secrets), redactForJev(page, this.secrets)) : undefined;
       if (require.length) {
         const firstOpen = () => require.findIndex((_, k) => !reached.has(k));
         const extraFor = () => ({ overall_goal: goal, already_reached: require.filter((_, k) => reached.has(k)) });

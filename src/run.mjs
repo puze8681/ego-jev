@@ -13,6 +13,7 @@ else setApiKey(readFileSync(A.keyFifo, "utf8").trim());
 const task = A.space != null ? await taskSpace(Number(A.space)) : await taskSpace(A.name ?? "ego-jev");
 const page = task.page(A.page ?? "p1");
 const b = new EgoJev(page);
+b.secrets = (A.secret ?? []).map(k => A.values[k]);
 if (A.url) await b.open(A.url); else await b.settle();
 
 let out;

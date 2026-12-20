@@ -2,7 +2,7 @@
 // ego-jev: let Jev pick the next action inside an ego lite TaskSpace. The caller (you, or an LLM agent) supplies
 // the goal and the values to type; Jev only chooses what to click and where each value goes.
 //
-//   ego-jev do "<goal>" [key=value ...] [--url U] [--space N] [--page p1] [--max 10] [--require R ...] [--allow-irreversible] [--finish] [--name NAME]
+//   ego-jev do "<goal>" [key=value ...] [--url U] [--space N] [--page p1] [--max 10] [--require R ...] [--secret KEY ...] [--allow-irreversible] [--finish] [--name NAME]
 //   ego-jev check "<yes/no question>" [--space N] [--page p1]
 //   ego-jev read "<question>" [--space N] [--page p1]
 //   ego-jev proxy [--idle MINUTES] | proxy stop | proxy status
@@ -23,7 +23,7 @@ import { SOCKET, proxyAlive } from "../src/proxy.mjs";
 
 const ROOT = join(dirname(realpathSync(fileURLToPath(import.meta.url))), "..");
 
-const USAGE = `usage: ego-jev do|check|read "<text>" [key=value ...] [--url U] [--space N] [--page p1] [--max N] [--require R ...] [--allow-irreversible] [--finish] [--name NAME]
+const USAGE = `usage: ego-jev do|check|read "<text>" [key=value ...] [--url U] [--space N] [--page p1] [--max N] [--require R ...] [--secret KEY ...] [--allow-irreversible] [--finish] [--name NAME]
        ego-jev proxy [--idle MINUTES] | proxy status | proxy stop
 
   do      work toward a goal; key=value pairs are the values Jev may type or select
@@ -39,6 +39,9 @@ const USAGE = `usage: ego-jev do|check|read "<text>" [key=value ...] [--url U] [
   --max N               action budget for do (default 10)
   --require R           a page state do has to reach; repeat for several, in the order they should be reached.
                         Each round works on the first one not reached yet
+  --secret KEY          the value of KEY (a key=value pair) is typed into the page but never sent to the Jev API;
+                        Jev sees "[redacted]" in its place and picks the field by the key name. Repeat for several.
+                        Password field values are always redacted
   --allow-irreversible  let do click through steps that look hard to undo (orders, payments, deletes)
   --no-batch-fill       type one value per round instead of filling every matching empty field at once
   --no-merge-require    score requirements in a separate request every round instead of with the action
@@ -64,6 +67,7 @@ for (let k = 0; k < argv.length; k++) {
   else if (a === "--allow-irreversible") A.allowIrreversible = true;
   else if (a === "--finish") A.finish = true;
   else if (a === "--require") (A.require ??= []).push(argv[++k]);
+  else if (a === "--secret") (A.secret ??= []).push(argv[++k]);
   else if (a === "--no-batch-fill") A.batchFill = false;
   else if (a === "--no-merge-require") A.mergeRequire = false;
   else if (a.startsWith("--")) fail(USAGE);
@@ -71,6 +75,7 @@ for (let k = 0; k < argv.length; k++) {
   else { const i = a.indexOf("="); if (i < 1) fail(USAGE); A.values[a.slice(0, i)] = a.slice(i + 1); }
 }
 if (!A.goal) fail(USAGE);
+for (const s of A.secret ?? []) if (!(s in A.values)) fail(`--secret ${s}: no ${s}=value was given`);
 
 const key = process.env.TYPESAFE_API_KEY;
 if (!key) {

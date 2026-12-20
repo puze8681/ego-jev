@@ -13,7 +13,8 @@ ego-jev do "<goal>" key=value ... --url <start url> --name <taskspace> --max <ac
   --require "<page state 1>" --require "<page state 2>" ... [--allow-irreversible]
 ```
 
-- `key=value`: every string to type (search terms, names). Jev cannot write text.
+- `key=value`: every string to type (search terms, names). Jev cannot write text. Values are sent to the Jev API;
+  add `--secret KEY` for each password or token so that its value is typed but never sent.
 - `--require`: what the page shows when each part is done, in order ("the 로지텍 brand filter is selected",
   "the list is sorted by lowest price"). Not clicks.
 - `--allow-irreversible` only when the task says to order, submit, send or delete.

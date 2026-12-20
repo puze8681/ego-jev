@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Security: values the page holds in password fields are replaced with `[redacted]` before every Jev request. They
+  were sent to the TypeSafe API in every page state once typed; the comment in `page-model.mjs` assumed the page
+  model never left the process.
+- `--secret KEY` (repeatable): the value of `KEY` is typed into the page but never sent to the Jev API, neither in
+  `task.values`, the value choices, nor the field that holds it afterwards.
+
 ## 0.3.1 (2026-10-12)
 
 - `ego-jev proxy` receives the key on stdin instead of its environment. A process's initial environment stays
